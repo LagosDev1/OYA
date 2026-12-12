@@ -5,7 +5,7 @@ import { put } from "@vercel/blob";
  * Kitchen food photo upload.
  * The browser shrinks the photo first (≈150 KB WebP), then posts it here with the
  * kitchen's login token. We check the token with the Oya API, then store the file
- * in Vercel Blob (served from a CDN). Without a Blob store (local dev) the file is
+ * in Vercel Blob (served from a CDN; on Vercel it signs in via BLOB_STORE_ID). Without a Blob store (local dev) the file is
  * saved into /public/uploads instead.
  */
 export const runtime = "nodejs";
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
 
   const name = `menu/${vendor.id}/${randomUUID()}.${ext}`;
 
-  if (process.env.BLOB_READ_WRITE_TOKEN) {
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) {
     const blob = await put(name, file, { access: "public", contentType: file.type, cacheControlMaxAge: 31536000 });
     return Response.json({ url: blob.url });
   }
