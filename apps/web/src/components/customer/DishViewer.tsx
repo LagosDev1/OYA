@@ -5,7 +5,7 @@ import { naira, type DishDTO } from "@oya/shared";
 import { useFavs } from "@/lib/favs";
 import { useAddToCart } from "@/lib/useAddToCart";
 import { useCart } from "@/lib/cart";
-import { BACKDROP, DishImage } from "../DishImage";
+import { BACKDROP, DishImage, FoodVisual } from "../DishImage";
 import { Food3D } from "../Food3D";
 import { Heart, Star } from "./DishCard";
 
@@ -119,10 +119,10 @@ function Viewer({ dishes, start, onClose }: { dishes: DishDTO[]; start: number; 
         {dishes.length > 1 && (
           <>
             <button aria-label="Previous dish" onClick={() => go(-1)} className="absolute left-[-14%] top-1/2 w-[42%] max-w-xs -translate-y-1/2 opacity-60 blur-[1px] transition hover:opacity-90 sm:left-[2%] sm:w-[24%]">
-              <DishImage kind={prev.model} color={prev.color} className="aspect-square w-full scale-90" />
+              <FoodVisual photoUrl={prev.photoUrl} shape="circle" kind={prev.model} color={prev.color} className="aspect-square w-full scale-90" />
             </button>
             <button aria-label="Next dish" onClick={() => go(1)} className="absolute right-[-14%] top-1/2 w-[42%] max-w-xs -translate-y-1/2 opacity-60 blur-[1px] transition hover:opacity-90 sm:right-[2%] sm:w-[24%]">
-              <DishImage kind={next.model} color={next.color} className="aspect-square w-full scale-90" />
+              <FoodVisual photoUrl={next.photoUrl} shape="circle" kind={next.model} color={next.color} className="aspect-square w-full scale-90" />
             </button>
           </>
         )}
@@ -136,8 +136,14 @@ function Viewer({ dishes, start, onClose }: { dishes: DishDTO[]; start: number; 
             transition={{ type: "spring", stiffness: 210, damping: 26 }}
             className="relative aspect-square h-full max-h-[440px] w-auto max-w-[82vw]"
           >
-            <DishImage kind={dish.model} color={dish.color} className={`absolute inset-0 transition-opacity duration-300 ${ready ? "opacity-0" : "opacity-100"}`} />
-            <Food3D kind={dish.model} color={dish.color} className="absolute inset-0" spin={0.45} float zoom={1.12} onReady={() => setReady(true)} />
+            {dish.photoUrl ? (
+              <FoodVisual photoUrl={dish.photoUrl} shape="circle" kind={dish.model} color={dish.color} alt={dish.name} className="absolute inset-[8%]" />
+            ) : (
+              <>
+                <DishImage kind={dish.model} color={dish.color} className={`absolute inset-0 transition-opacity duration-300 ${ready ? "opacity-0" : "opacity-100"}`} />
+                <Food3D kind={dish.model} color={dish.color} className="absolute inset-0" spin={0.45} float zoom={1.12} onReady={() => setReady(true)} />
+              </>
+            )}
           </motion.div>
         </AnimatePresence>
       </motion.div>

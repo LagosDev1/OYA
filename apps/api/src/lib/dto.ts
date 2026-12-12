@@ -87,6 +87,7 @@ export async function loadOrders(db: DB, ids: string[]): Promise<OrderDTO[]> {
         total: o.total,
         paymentMethod: o.paymentMethod,
         paymentStatus: o.paymentStatus,
+        payChannel: (o.payChannel as "card" | "bank_transfer" | null) ?? null,
         cashCollected: o.cashCollected,
         deliveryAddress: o.deliveryAddress,
         note: o.note,

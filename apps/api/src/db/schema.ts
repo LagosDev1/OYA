@@ -18,6 +18,7 @@ export const roleEnum = pgEnum("role", ["customer", "vendor", "rider", "admin"])
 export const serviceTypeEnum = pgEnum("service_type", ["food", "logistics", "laundry"]);
 export const vendorStatusEnum = pgEnum("vendor_status", ["pending", "approved", "suspended"]);
 export const orderStatusEnum = pgEnum("order_status", [
+  "awaiting_payment",
   "placed",
   "accepted",
   "preparing",
@@ -27,7 +28,7 @@ export const orderStatusEnum = pgEnum("order_status", [
   "delivered",
   "cancelled",
 ]);
-export const paymentMethodEnum = pgEnum("payment_method", ["cash", "online"]);
+export const paymentMethodEnum = pgEnum("payment_method", ["cash", "online", "wallet"]);
 export const paymentStatusEnum = pgEnum("payment_status", ["unpaid", "paid", "refunded"]);
 
 const id = () => uuid("id").primaryKey().defaultRandom();
@@ -38,6 +39,9 @@ export const users = pgTable("users", {
   phone: text("phone").notNull().unique(),
   name: text("name"),
   role: roleEnum("role").notNull().default("customer"),
+  email: text("email"),
+  /** Naira. Only ever changed together with a wallet_transactions row. */
+  walletBalance: integer("wallet_balance").notNull().default(0),
   createdAt: createdAt(),
 });
 
@@ -140,6 +144,8 @@ export const orders = pgTable(
     total: integer("total").notNull(),
     paymentMethod: paymentMethodEnum("payment_method").notNull(),
     paymentStatus: paymentStatusEnum("payment_status").notNull().default("unpaid"),
+    /** card | bank_transfer for Paystack orders (what the customer picked). */
+    payChannel: text("pay_channel"),
     cashCollected: integer("cash_collected"),
     deliveryAddress: text("delivery_address").notNull(),
     note: text("note"),
@@ -170,15 +176,51 @@ export const orderItems = pgTable(
   (t) => [index("order_items_order_idx").on(t.orderId)],
 );
 
-export const payments = pgTable("payments", {
-  id: id(),
-  orderId: uuid("order_id").notNull().references(() => orders.id),
-  method: paymentMethodEnum("method").notNull(),
-  amount: integer("amount").notNull(),
-  providerReference: text("provider_reference").unique(),
-  status: text("status").notNull().default("pending"),
-  createdAt: createdAt(),
-});
+/**
+ * One row per Paystack checkout. purpose=order pays an order; purpose=topup funds a wallet.
+ * We only store the gateway reference, never card or bank details.
+ */
+export const payments = pgTable(
+  "payments",
+  {
+    id: id(),
+    userId: uuid("user_id").references(() => users.id),
+    orderId: uuid("order_id").references(() => orders.id),
+    purpose: text("purpose").notNull().default("order"),
+    method: paymentMethodEnum("method").notNull(),
+    channel: text("channel"),
+    /** Naira. Paystack is charged amount × 100 (kobo). */
+    amount: integer("amount").notNull(),
+    providerReference: text("provider_reference").unique(),
+    /** pending → success | failed | abandoned */
+    status: text("status").notNull().default("pending"),
+    paidChannel: text("paid_channel"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("payments_user_idx").on(t.userId, t.createdAt), index("payments_order_idx").on(t.orderId)],
+);
+
+/**
+ * Wallet ledger. users.wallet_balance is the running balance, changed only together
+ * with a row here (same transaction). `reference` is unique so a payment or refund
+ * can never be credited twice, even if Paystack retries its webhook.
+ */
+export const walletTransactions = pgTable(
+  "wallet_transactions",
+  {
+    id: id(),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    kind: text("kind").notNull(), // topup | order | refund
+    amount: integer("amount").notNull(), // + in, − out
+    balanceAfter: integer("balance_after").notNull(),
+    description: text("description").notNull(),
+    orderId: uuid("order_id").references(() => orders.id),
+    reference: text("reference").notNull().unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("wallet_tx_user_idx").on(t.userId, t.createdAt)],
+);
 
 export const ratings = pgTable(
   "ratings",

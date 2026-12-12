@@ -10,6 +10,7 @@ export type Role = (typeof ROLES)[number];
 /* Order status model (shared by food now; logistics/laundry later)    */
 /* ------------------------------------------------------------------ */
 export const ORDER_STATUSES = [
+  "awaiting_payment",
   "placed",
   "accepted",
   "preparing",
@@ -22,6 +23,7 @@ export const ORDER_STATUSES = [
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const STATUS_LABEL: Record<OrderStatus, string> = {
+  awaiting_payment: "Waiting for payment",
   placed: "Order placed",
   accepted: "Accepted by kitchen",
   preparing: "Preparing your food",
@@ -49,6 +51,8 @@ export const CUSTOMER_STEPS: OrderStatus[] = [
  * so two people racing on the same order can never both win.
  */
 export const TRANSITIONS: Record<OrderStatus, Partial<Record<OrderStatus, Role[]>>> = {
+  // Card/transfer orders wait here until Paystack confirms; the kitchen never sees them before that.
+  awaiting_payment: { placed: [], cancelled: ["customer", "admin"] },
   placed: { accepted: ["vendor"], cancelled: ["vendor", "customer", "admin"] },
   accepted: { preparing: ["vendor"], cancelled: ["vendor", "admin"] },
   preparing: { ready_for_pickup: ["vendor"], cancelled: ["admin"] },
@@ -108,8 +112,57 @@ export const menuItemInputSchema = z.object({
 });
 export const menuItemPatchSchema = menuItemInputSchema.partial();
 
-export const PAYMENT_METHODS = ["cash", "online"] as const;
+/** online = Paystack (card or bank transfer). wallet = the customer's Oya wallet. */
+export const PAYMENT_METHODS = ["online", "wallet", "cash"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** Paystack checkout channels we offer. */
+export const PAY_CHANNELS = ["card", "bank_transfer"] as const;
+export type PayChannel = (typeof PAY_CHANNELS)[number];
+
+export const WALLET_MIN_TOPUP = 100;
+export const WALLET_MAX_TOPUP = 1_000_000;
+
+export const startPaymentSchema = z.object({
+  orderId: z.string().uuid(),
+  channel: z.enum(PAY_CHANNELS),
+  callbackUrl: z.string().url(),
+});
+export const walletTopupSchema = z.object({
+  amount: z.number().int().min(WALLET_MIN_TOPUP, `The smallest top-up is ₦${WALLET_MIN_TOPUP}`).max(WALLET_MAX_TOPUP, "That's above the top-up limit"),
+  channel: z.enum(PAY_CHANNELS),
+  callbackUrl: z.string().url(),
+});
+
+export interface WalletTxDTO {
+  id: string;
+  kind: "topup" | "order" | "refund";
+  /** Positive = money in, negative = money out (naira). */
+  amount: number;
+  balanceAfter: number;
+  description: string;
+  orderId: string | null;
+  createdAt: string;
+}
+export interface WalletDTO {
+  balance: number;
+  transactions: WalletTxDTO[];
+}
+export interface PaymentStartDTO {
+  reference: string;
+  /** Paystack checkout page. Absent in development without a key: use simulateUrl flow. */
+  authorizationUrl?: string;
+  simulated?: boolean;
+}
+export interface PaymentResultDTO {
+  reference: string;
+  status: "pending" | "success" | "failed" | "abandoned";
+  purpose: "order" | "topup";
+  amount: number;
+  orderId: string | null;
+  walletBalance: number;
+  message?: string;
+}
 
 export const createOrderSchema = z.object({
   vendorId: z.string().uuid(),
@@ -194,6 +247,7 @@ export interface OrderDTO {
   total: number;
   paymentMethod: PaymentMethod;
   paymentStatus: "unpaid" | "paid" | "refunded";
+  payChannel: PayChannel | null;
   cashCollected: number | null;
   deliveryAddress: string;
   note: string | null;

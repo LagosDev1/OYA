@@ -10,6 +10,7 @@ import { Modal } from "../Modal";
 import { DishImage, BACKDROP } from "@/components/DishImage";
 import { Food3D } from "../Food3D";
 import { toast } from "../Toast";
+import { uploadFoodPhoto } from "@/lib/upload";
 
 const DEMO = [
   { label: "Mama Tunde's", phone: "08010000001" },
@@ -209,7 +210,12 @@ function MenuManager({ initial, reload }: { initial: MenuItemDTO[] | null; reloa
         {items.map((m) => (
           <motion.div layout key={m.id} className={`card flex gap-4 p-4 ${!m.isAvailable ? "opacity-60" : ""}`}>
             <button onClick={() => setEditing(m)} className="group relative size-24 shrink-0 rounded-2xl bg-white">
-              <DishImage kind={m.model} color={m.color} className="absolute inset-1 transition-transform duration-500 group-hover:rotate-6 group-hover:scale-110" />
+              {m.photoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={m.photoUrl} alt="" className="absolute inset-0 h-full w-full rounded-2xl object-cover" />
+              ) : (
+                <DishImage kind={m.model} color={m.color} className="absolute inset-1 transition-transform duration-500 group-hover:rotate-6 group-hover:scale-110" />
+              )}
             </button>
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
@@ -278,6 +284,18 @@ function ItemEditor({
 }) {
   const [f, setF] = useState<Partial<MenuItemDTO>>({});
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      set("photoUrl", await uploadFoodPhoto(file));
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
   useEffect(() => setF(item ?? {}), [item]);
   const set = (k: keyof MenuItemDTO, v: unknown) => setF((x) => ({ ...x, [k]: v }));
   const isNew = !item?.id;
@@ -294,6 +312,7 @@ function ItemEditor({
         isAvailable: f.isAvailable ?? true,
         model: f.model,
         color: f.color,
+        photoUrl: f.photoUrl ?? null,
       };
       const m = isNew
         ? await api<MenuItemDTO>("/vendor/menu-items", { role: "vendor", body })
@@ -310,8 +329,33 @@ function ItemEditor({
   return (
     <Modal open={!!item} onClose={onClose}>
       <div className="grid sm:grid-cols-2">
-        <div className="relative min-h-64 transition-colors duration-500" style={{ background: BACKDROP[(f.model as FoodModel) ?? "rice"] }}>
-          {f.model && <Food3D kind={f.model as FoodModel} color={f.color ?? "#D9480F"} interactive className="absolute inset-0" />}
+        <div className="relative min-h-72 overflow-hidden transition-colors duration-500" style={{ background: BACKDROP[(f.model as FoodModel) ?? "rice"] }}>
+          {f.photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <motion.img key={f.photoUrl} src={f.photoUrl} alt="" initial={{ opacity: 0, scale: 1.04 }} animate={{ opacity: 1, scale: 1 }} className="absolute inset-0 h-full w-full object-cover" />
+          ) : (
+            f.model && <Food3D kind={f.model as FoodModel} color={f.color ?? "#D9480F"} interactive className="absolute inset-0" />
+          )}
+          {uploading && (
+            <div className="absolute inset-0 grid place-items-center bg-black/30 backdrop-blur-sm">
+              <motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.9, ease: "linear" }} className="size-10 rounded-full border-4 border-white/30 border-t-white" />
+            </div>
+          )}
+          <div className="absolute inset-x-3 bottom-3 flex gap-2">
+            <label className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-white/90 px-4 py-2.5 text-sm font-semibold text-ink shadow backdrop-blur transition hover:bg-white">
+              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+                <circle cx="12" cy="13" r="3.5" />
+              </svg>
+              {f.photoUrl ? "Change photo" : "Add a photo"}
+              <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={(e) => (void pick(e.target.files?.[0]), (e.target.value = ""))} />
+            </label>
+            {f.photoUrl && (
+              <button onClick={() => set("photoUrl", null)} className="rounded-full bg-black/50 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur">
+                Remove
+              </button>
+            )}
+          </div>
         </div>
         <div className="space-y-3 p-6">
           <h2 className="text-2xl font-bold tracking-tight text-ink">{isNew ? "New menu item" : "Edit item"}</h2>
@@ -332,7 +376,7 @@ function ItemEditor({
             </label>
           </div>
           <div>
-            <p className="text-xs text-stone-500">3D look</p>
+            <p className="text-xs text-stone-500">3D look {f.photoUrl ? "(used for the little icons)" : "(shown until you add a photo)"}</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {FOOD_MODELS.map((m) => (
                 <button key={m} onClick={() => set("model", m)} className={`chip capitalize ${f.model === m ? "bg-ink text-white" : "bg-sand text-ink"}`}>

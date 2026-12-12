@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { naira, type DishDTO } from "@oya/shared";
 import { useFavs } from "@/lib/favs";
 import { useMounted } from "@/lib/hooks";
-import { DishImage } from "../DishImage";
+import { FoodVisual } from "../DishImage";
 
 export function Heart({ on, className = "" }: { on: boolean; className?: string }) {
   return (
@@ -53,7 +53,8 @@ export function DishCard({ dish, onOpen, index = 0 }: { dish: DishDTO; onOpen: (
       {dish.quantity <= 10 && (
         <span className="absolute right-3 top-4 z-10 rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-red-600 shadow-sm">{dish.quantity} left</span>
       )}
-      <DishImage
+      <FoodVisual
+        photoUrl={dish.photoUrl}
         kind={dish.model}
         color={dish.color}
         alt={dish.name}

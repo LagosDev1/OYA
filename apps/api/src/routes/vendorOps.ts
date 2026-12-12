@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, asc, desc, eq, gte, inArray, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { menuItemInputSchema, menuItemPatchSchema } from "@oya/shared";
 import { schema, type DB } from "../db/client.js";
 import { HttpError, requireRole } from "../lib/auth.js";
@@ -91,6 +91,8 @@ export async function vendorOpsRoutes(app: FastifyInstance, { db }: { db: DB }) 
         and(
           eq(orders.vendorId, v.id),
           req.query.scope === "history" ? inArray(orders.status, [...done]) : notInArray(orders.status, [...done]),
+          // Unpaid card/transfer checkouts never reach the kitchen.
+          sql`jsonb_exists(${orders.timeline}, 'placed')`,
         ),
       )
       .orderBy(desc(orders.createdAt))

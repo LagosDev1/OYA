@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
-import { isActive, naira, type DishDTO, type FoodModel, type OrderDTO, type VendorDTO } from "@oya/shared";
+import { isActive, naira, type DishDTO, type FoodModel, type OrderDTO, type VendorDTO, type WalletDTO } from "@oya/shared";
 import { useApi, useMounted } from "@/lib/hooks";
 import { useSocketEvent } from "@/lib/socket";
 import { useSession } from "@/lib/session";
@@ -13,6 +13,10 @@ import { DishImage } from "../DishImage";
 import { CartDrawer } from "../CartDrawer";
 import { DishCard, Star } from "./DishCard";
 import { DishViewer } from "./DishViewer";
+import { Modal } from "../Modal";
+import { LoginCard } from "../LoginCard";
+import { PinIcon, WalletIcon } from "../PayIcons";
+import { shortAddress, useAddress } from "@/lib/address";
 
 const CATEGORIES: { model: FoodModel | "all"; label: string; color: string }[] = [
   { model: "all", label: "All", color: "#D9480F" },
@@ -126,6 +130,7 @@ function Hero() {
         </span>
         <span className="text-xl font-bold tracking-tight text-ink">oya</span>
       </Link>
+      <AddressButton />
       <motion.div style={{ y, scale, opacity }} className="absolute inset-x-0 bottom-0 top-[8%] mx-auto max-w-2xl">
         <Food3D kind="rice" color="#D9480F" className="h-full w-full" spin={0.25} zoom={0.78} />
       </motion.div>
@@ -136,16 +141,16 @@ function Hero() {
 function TopRow({ searching, setSearching, q, setQ }: { searching: boolean; setSearching: (b: boolean) => void; q: string; setQ: (s: string) => void }) {
   const mounted = useMounted();
   const me = useSession((s) => s.sessions.customer);
-  const [place, setPlace] = useState("Your town");
   const [active, setActive] = useState(false);
+  const [balance, setBalance] = useState<number | null>(null);
+  const [signIn, setSignIn] = useState(false);
   useEffect(() => {
-    const saved = localStorage.getItem("oya.address");
-    if (saved) setPlace(saved.split(",")[0]!.slice(0, 24));
-  }, []);
-  useEffect(() => {
-    if (!me) return;
+    if (!me) return setBalance(null);
     api<OrderDTO[]>("/orders", { role: "customer" })
       .then((l) => setActive(l.some((o) => isActive(o.status))))
+      .catch(() => {});
+    api<WalletDTO>("/wallet", { role: "customer" })
+      .then((w) => setBalance(w.balance))
       .catch(() => {});
   }, [me]);
 
@@ -168,23 +173,90 @@ function TopRow({ searching, setSearching, q, setQ }: { searching: boolean; setS
           </motion.div>
         ) : (
           <motion.div key="r" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex w-full items-center justify-between">
-            <button onClick={() => setSearching(true)} aria-label="Search" className="grid size-11 place-items-center rounded-full text-stone-500 transition hover:bg-white">
-              <SearchIcon big />
+            <button onClick={() => setSearching(true)} className="flex h-11 items-center gap-2 rounded-full bg-white pl-3 pr-5 text-stone-400 shadow-sm transition hover:text-ink">
+              <SearchIcon />
+              <span className="text-[15px]">Search food</span>
             </button>
-            <div className="text-center">
-              <p className="text-[13px] text-stone-400">deliver to:</p>
-              <p className="text-[17px] font-medium text-ink">{place}</p>
-            </div>
-            <Link href={mounted && me ? "/orders" : "/checkout"} className="relative" aria-label="My orders">
-              <span className="grid size-11 place-items-center rounded-full bg-gradient-to-br from-[#5b8def] to-[#1f4d3a] text-sm font-bold text-white ring-2 ring-white">
-                {mounted && me?.user.name ? me.user.name[0]!.toUpperCase() : "☺"}
-              </span>
-              {active && <span className="absolute right-0 top-0 size-3 rounded-full bg-[#E5484D] ring-2 ring-cream" />}
-            </Link>
+            {mounted && me ? (
+              <div className="flex items-center gap-2">
+                <Link href="/wallet" className="flex h-11 items-center gap-2 rounded-full bg-ink pl-3 pr-4 text-sm font-semibold text-white shadow-sm transition active:scale-95">
+                  <WalletIcon className="size-5" />
+                  {balance === null ? "Wallet" : naira(balance)}
+                </Link>
+                <Link href="/orders" className="relative" aria-label="My orders">
+                  <span className="grid size-11 place-items-center rounded-full bg-gradient-to-br from-[#5b8def] to-[#1f4d3a] text-sm font-bold text-white ring-2 ring-white">
+                    {(me.user.name ?? me.user.phone.replace("+234", ""))[0]!.toUpperCase()}
+                  </span>
+                  {active && <span className="absolute right-0 top-0 size-3 rounded-full bg-[#E5484D] ring-2 ring-cream" />}
+                </Link>
+              </div>
+            ) : (
+              <button onClick={() => setSignIn(true)} className="h-11 rounded-full bg-ink px-5 text-sm font-semibold text-white shadow-sm transition active:scale-95">
+                Sign in
+              </button>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
+      <Modal open={signIn} onClose={() => setSignIn(false)}>
+        <div className="flex justify-center px-4 pb-6 pt-5 sm:p-8">
+          <LoginCard role="customer" demo={[{ label: "Demo customer", phone: "08030000000" }]} onDone={() => setSignIn(false)} />
+        </div>
+      </Modal>
     </div>
+  );
+}
+
+/** Top-right corner of the landing page: where to deliver. Tap to change. */
+function AddressButton() {
+  const mounted = useMounted();
+  const address = useAddress((s) => s.address);
+  const save = useAddress((s) => s.set);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  return (
+    <>
+      <button
+        onClick={() => {
+          setDraft(address);
+          setOpen(true);
+        }}
+        className="absolute right-5 top-5 z-10 flex max-w-[58%] items-center gap-2 rounded-full bg-white/80 py-1.5 pl-2 pr-4 text-left shadow-sm backdrop-blur transition hover:bg-white"
+      >
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-white">
+          <PinIcon className="size-4" />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[11px] leading-tight text-stone-400">Deliver to</span>
+          <span className="block truncate text-sm font-semibold leading-tight text-ink">{mounted && address ? shortAddress(address) : "Add address"}</span>
+        </span>
+      </button>
+      <Modal open={open} onClose={() => setOpen(false)}>
+        <div className="space-y-4 p-6 sm:p-8">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-ink">Where should we deliver?</h2>
+            <p className="text-sm text-stone-500">Street, house number and a landmark the rider can spot.</p>
+          </div>
+          <textarea
+            autoFocus
+            className="input min-h-28 !bg-white !ring-0 focus:!ring-2 focus:!ring-ink"
+            placeholder="e.g. 14 Church Street, Ilesa. Blue gate opposite the mosque"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <button
+            className="btn-primary w-full !py-4"
+            disabled={draft.trim().length < 5}
+            onClick={() => {
+              save(draft);
+              setOpen(false);
+            }}
+          >
+            Save address
+          </button>
+        </div>
+      </Modal>
+    </>
   );
 }
 

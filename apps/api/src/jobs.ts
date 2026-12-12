@@ -23,6 +23,18 @@ export function startJobs(db: DB, log: FastifyBaseLogger) {
       }).catch(() => {});
       log.info({ orderId: id }, "auto-cancelled unaccepted order");
     }
+    // Card/transfer checkouts nobody finished: release the reserved plates.
+    const payCutoff = new Date(Date.now() - 30 * 60_000);
+    const unpaid = await db
+      .select({ id: schema.orders.id })
+      .from(schema.orders)
+      .where(and(eq(schema.orders.status, "awaiting_payment"), lt(schema.orders.createdAt, payCutoff)))
+      .limit(50);
+    for (const { id } of unpaid) {
+      await transition(db, id, "cancelled", { role: "system", sub: "system" }, {
+        reason: "Payment wasn't completed within 30 minutes.",
+      }).catch(() => {});
+    }
   };
   const timer = setInterval(() => tick().catch((e) => log.error(e)), 30_000);
   return () => clearInterval(timer);

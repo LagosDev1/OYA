@@ -12,6 +12,8 @@ import { LoginCard } from "../LoginCard";
 import { StatusStepper } from "../StatusStepper";
 import { Food3D } from "../Food3D";
 import { toast } from "../Toast";
+import { payForOrder } from "@/lib/pay";
+import type { PayChannel } from "@oya/shared";
 
 function Gate({ children }: { children: React.ReactNode }) {
   const mounted = useMounted();
@@ -211,16 +213,57 @@ function Tracking({ id }: { id: string }) {
             <span>Total</span>
             <span>{naira(o.total)}</span>
           </div>
-          <p className="mt-2 text-sm text-stone-500">
-            {o.paymentMethod === "cash" ? "💵 Cash on delivery" : "💳 Paid online"} · {o.paymentStatus}
-          </p>
-          {o.status === "placed" && (
-            <button className="btn-ghost mt-4 w-full !text-red-700" onClick={cancel}>
+          <p className="mt-2 text-sm text-stone-500">{payLabel(o)}</p>
+          {o.status === "awaiting_payment" && <FinishPayment order={o} />}
+          {(o.status === "placed" || o.status === "awaiting_payment") && (
+            <button className="btn-ghost mt-3 w-full !text-red-700" onClick={cancel}>
               Cancel order
             </button>
           )}
         </div>
       </aside>
     </main>
+  );
+}
+
+function payLabel(o: OrderDTO) {
+  const how =
+    o.paymentMethod === "cash"
+      ? "Cash on delivery"
+      : o.paymentMethod === "wallet"
+        ? "Oya wallet"
+        : o.payChannel === "bank_transfer"
+          ? "Bank transfer"
+          : "Card";
+  const state =
+    o.paymentStatus === "paid" ? "paid" : o.paymentStatus === "refunded" ? "refunded to your wallet" : o.paymentMethod === "cash" ? "pay on delivery" : "not paid yet";
+  return `${how} · ${state}`;
+}
+
+/** The customer left Paystack before paying: let them finish (or switch card ↔ transfer). */
+function FinishPayment({ order }: { order: OrderDTO }) {
+  const [busy, setBusy] = useState<PayChannel | null>(null);
+  const go = async (c: PayChannel) => {
+    setBusy(c);
+    try {
+      await payForOrder(order.id, c);
+    } catch (e) {
+      toast.error((e as Error).message);
+      setBusy(null);
+    }
+  };
+  return (
+    <div className="mt-4 rounded-2xl bg-[#FFF4D6] p-4">
+      <p className="text-sm font-semibold text-amber-900">Finish paying to send this order to the kitchen.</p>
+      <p className="text-xs text-amber-800">Your plates are held for 30 minutes.</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button className="btn-primary !py-2.5 text-sm" disabled={!!busy} onClick={() => go("card")}>
+          {busy === "card" ? "Opening…" : "Pay by card"}
+        </button>
+        <button className="btn-primary !py-2.5 text-sm" disabled={!!busy} onClick={() => go("bank_transfer")}>
+          {busy === "bank_transfer" ? "Opening…" : "Bank transfer"}
+        </button>
+      </div>
+    </div>
   );
 }

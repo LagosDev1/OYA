@@ -4,6 +4,7 @@ import { canTransition, type OrderStatus, type Role, type createOrderSchema } fr
 import { schema, type DB } from "../db/client.js";
 import { HttpError, type AuthUser } from "./auth.js";
 import { loadOrder, toMenuItem } from "./dto.js";
+import { credit, debit } from "./wallet.js";
 import { invalidate, keys } from "./cache.js";
 import { rt } from "../realtime.js";
 
@@ -70,20 +71,33 @@ export async function placeOrder(db: DB, user: AuthUser, input: z.infer<typeof c
         subtotal,
         deliveryFee: vendor.deliveryFee,
         total: subtotal + vendor.deliveryFee,
+        // Card/transfer orders wait for Paystack before the kitchen sees them.
+        status: input.paymentMethod === "online" ? "awaiting_payment" : "placed",
         paymentMethod: input.paymentMethod,
+        paymentStatus: input.paymentMethod === "wallet" ? "paid" : "unpaid",
         deliveryAddress: input.deliveryAddress,
         note: input.note || null,
-        timeline: { placed: new Date().toISOString() },
+        timeline: input.paymentMethod === "online" ? {} : { placed: new Date().toISOString() },
       })
-      .returning({ id: orders.id });
+      .returning({ id: orders.id, code: orders.code, total: orders.total });
     await tx.insert(orderItems).values(lines.map((l) => ({ ...l, orderId: o!.id })));
+    if (input.paymentMethod === "wallet") {
+      // Same transaction as the stock reservation: not enough money = nothing reserved.
+      await debit(tx, {
+        userId: user.sub,
+        amount: o!.total,
+        description: `Order ${o!.code} · ${vendor.name}`,
+        reference: `order:${o!.id}`,
+        orderId: o!.id,
+      });
+    }
     return { orderId: o!.id, changed };
   });
 
   await invalidate(keys.menu(vendor.id));
   changed.forEach((m) => rt.menuChanged(toMenuItem(m)));
   const dto = (await loadOrder(db, orderId))!;
-  rt.orderPlaced(dto);
+  if (dto.status === "placed") rt.orderPlaced(dto);
   rt.orderChanged(dto);
   return dto;
 }
@@ -143,7 +157,16 @@ export async function transition(
     where.push(isNull(orders.riderId));
   }
   if (to === "ready_for_pickup" && o.status === "rider_assigned") patch.riderId = null; // admin un-assign
-  if (to === "cancelled") patch.cancelReason = extra.reason ?? "Cancelled";
+  // Paid by wallet or Paystack and now cancelled: the money goes back to the wallet.
+  const refund = to === "cancelled" && o.paymentStatus === "paid" && o.paymentMethod !== "cash";
+  if (to === "cancelled") {
+    patch.cancelReason =
+      (extra.reason ?? "Cancelled") +
+      (refund ? ` ₦${o.total.toLocaleString("en-NG")} has been refunded to your Oya wallet.` : "");
+    if (refund) patch.paymentStatus = "refunded";
+  }
+  // Payment confirmed: the kitchen's accept timer starts now, not when checkout began.
+  if (to === "placed") patch.createdAt = new Date();
   if (to === "delivered" && o.paymentMethod === "cash") {
     patch.cashCollected = extra.cashCollected ?? o.total;
     patch.paymentStatus = "paid";
@@ -153,12 +176,25 @@ export async function transition(
   if (!updated) throw new HttpError(409, "Someone else just updated this order. Refresh to see the latest.");
 
   if (to === "cancelled") await restoreStock(db, o.id, o.vendorId);
+  if (refund) {
+    await db.transaction((tx) =>
+      credit(tx, {
+        userId: o.customerId,
+        amount: o.total,
+        kind: "refund",
+        description: `Refund · order ${o.code}`,
+        reference: `refund:${o.id}`,
+        orderId: o.id,
+      }),
+    );
+  }
 
   const dto = (await loadOrder(db, orderId))!;
   const riderUserId = dto.riderId
     ? (await db.select({ u: riders.userId }).from(riders).where(eq(riders.id, dto.riderId)))[0]?.u
     : null;
   rt.orderChanged(dto, riderUserId);
+  if (to === "placed") rt.orderPlaced(dto);
   if (to === "ready_for_pickup") rt.jobAvailable(dto);
   if (to === "rider_assigned" || (to === "cancelled" && o.status === "ready_for_pickup")) rt.jobTaken(dto.id);
   return dto;

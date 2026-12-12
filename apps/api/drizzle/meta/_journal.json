@@ -8,6 +8,13 @@
       "when": 1797032696523,
       "tag": "0000_fluffy_titanium_man",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797072051553,
+      "tag": "0001_wallet_payments",
+      "breakpoints": true
     }
   ]
 }

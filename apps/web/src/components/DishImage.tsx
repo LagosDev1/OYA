@@ -61,3 +61,37 @@ export const BACKDROP: Record<FoodModel, string> = {
   plantain: "#F4C95D",
   burger: "#D8A877",
 };
+
+/** A kitchen's real photo when they've uploaded one, otherwise the 3D dish render. */
+export function FoodVisual({
+  photoUrl,
+  kind,
+  color,
+  className = "",
+  alt = "",
+  shape = "rounded",
+}: {
+  photoUrl?: string | null;
+  kind: FoodModel;
+  color: string;
+  className?: string;
+  alt?: string;
+  shape?: "rounded" | "circle";
+}) {
+  if (!photoUrl) return <DishImage kind={kind} color={color} className={className} alt={alt} />;
+  return (
+    <div className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative "}${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <motion.img
+        src={photoUrl}
+        alt={alt}
+        draggable={false}
+        loading="lazy"
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+        className={`absolute inset-0 h-full w-full object-cover shadow-[0_18px_30px_-12px_rgba(0,0,0,0.35)] ${shape === "circle" ? "rounded-full" : "rounded-[1.25rem]"}`}
+      />
+    </div>
+  );
+}
