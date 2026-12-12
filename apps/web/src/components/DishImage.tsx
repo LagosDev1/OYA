@@ -32,7 +32,7 @@ export function useDishImage(kind: FoodModel, color: string) {
 export function DishImage({ kind, color, className = "", alt = "" }: { kind: FoodModel; color: string; className?: string; alt?: string }) {
   const src = useDishImage(kind, color);
   return (
-    <div className={`relative ${className}`}>
+    <div className={`${/\b(absolute|fixed)\b/.test(className) ? "" : "relative "}${className}`}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <motion.img

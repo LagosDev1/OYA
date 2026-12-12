@@ -53,8 +53,8 @@ export function LoginCard({ role, demo, onDone }: { role: Role; demo?: { label: 
   };
 
   return (
-    <div className="card w-full max-w-md p-6 sm:p-8">
-      <h2 className="font-display text-3xl font-semibold text-forest">{COPY[role].title}</h2>
+    <div className="relative w-full max-w-md rounded-[2rem] bg-white p-7 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.35)] sm:p-8">
+      <h2 className="text-[28px] font-bold tracking-tight text-ink">{COPY[role].title}</h2>
       <p className="mt-1 text-stone-600">{COPY[role].sub}</p>
       <AnimatePresence mode="wait">
         {step === "phone" ? (
@@ -70,11 +70,11 @@ export function LoginCard({ role, demo, onDone }: { role: Role; demo?: { label: 
             }}
           >
             <label className="block text-sm font-medium text-stone-700">Phone number</label>
-            <input className="input" inputMode="tel" placeholder="0803 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
+            <input className="input !bg-sand !ring-0 focus:!ring-2 focus:!ring-ink" inputMode="tel" placeholder="0803 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} autoFocus />
             {role === "customer" && (
-              <input className="input" placeholder="Your first name (new customers)" value={name} onChange={(e) => setName(e.target.value)} />
+              <input className="input !bg-sand !ring-0 focus:!ring-2 focus:!ring-ink" placeholder="Your first name (new customers)" value={name} onChange={(e) => setName(e.target.value)} />
             )}
-            <button className="btn-primary w-full" disabled={busy || phone.length < 10}>
+            <button className="btn-primary h-13 w-full !py-4 text-[15px]" disabled={busy || phone.length < 10}>
               {busy ? "Sending…" : "Send code"}
             </button>
           </motion.form>
@@ -92,15 +92,15 @@ export function LoginCard({ role, demo, onDone }: { role: Role; demo?: { label: 
           >
             <label className="block text-sm font-medium text-stone-700">Code sent to {phone}</label>
             <input
-              className="input text-center text-2xl tracking-[0.5em]"
+              className="input !bg-sand !ring-0 text-center text-2xl font-semibold tracking-[0.5em] focus:!ring-2 focus:!ring-ink"
               inputMode="numeric"
               maxLength={6}
               value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               autoFocus
             />
-            {hint && <p className="rounded-xl bg-marigold-100 px-3 py-2 text-sm text-amber-900">{hint}</p>}
-            <button className="btn-primary w-full" disabled={busy || code.length !== 6}>
+            {hint && <p className="rounded-xl bg-sand px-3 py-2 text-sm text-stone-600">{hint}</p>}
+            <button className="btn-primary h-13 w-full !py-4 text-[15px]" disabled={busy || code.length !== 6}>
               {busy ? "Checking…" : "Log in"}
             </button>
             <button type="button" className="w-full text-sm text-stone-500 underline" onClick={() => setStep("phone")}>
@@ -115,7 +115,7 @@ export function LoginCard({ role, demo, onDone }: { role: Role; demo?: { label: 
           <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Demo accounts</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {demo.map((d) => (
-              <button key={d.phone} className="chip bg-forest/5 text-forest hover:bg-forest/10" onClick={() => requestCode(d.phone)}>
+              <button key={d.phone} className="rounded-full bg-sand px-3.5 py-2 text-sm font-medium text-ink transition hover:bg-ink hover:text-white" onClick={() => requestCode(d.phone)}>
                 {d.label}
               </button>
             ))}

@@ -5,6 +5,7 @@ import { naira, type OrderDTO } from "@oya/shared";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { useSocketEvent } from "@/lib/socket";
+import { DishImage } from "@/components/DishImage";
 import { Shell, Switch, chime } from "../Shell";
 import { toast } from "../Toast";
 
@@ -83,12 +84,13 @@ function RiderHome() {
   return (
     <main className="mx-auto max-w-xl space-y-5 px-4 py-6">
       <motion.section
-        animate={{ backgroundColor: online ? "#1F4D3A" : "#57534E" }}
-        className="relative overflow-hidden rounded-[2rem] p-6 text-cream"
+        animate={{ backgroundColor: online ? "#141414" : "#F5F5F3", color: online ? "#ffffff" : "#141414" }}
+        className="relative overflow-hidden rounded-[2rem] p-6 shadow-[0_30px_60px_-35px_rgba(0,0,0,0.5)]"
       >
-        {online && <span className="absolute right-6 top-6 size-3 rounded-full bg-green-400 animate-ping-soft" />}
+        {online && <span className="absolute right-6 top-6 size-3 rounded-full bg-[#34C759] animate-ping-soft" />}
+        <div className="pointer-events-none absolute -right-6 top-2 h-36 w-48 sm:right-6"><DishImage kind="skewer" color="#92400E" className="h-full w-full" /></div>
         <p className="text-sm opacity-70">Hi {me.data?.name ?? ""} · {me.data?.vehicle}</p>
-        <p className="mt-1 font-display text-3xl font-semibold">{online ? "You're online" : "You're offline"}</p>
+        <p className="mt-1 text-3xl font-bold tracking-tight">{online ? "You're online" : "You're offline"}</p>
         <p className="text-sm opacity-70">{online ? "Waiting for jobs near you…" : "Go online to start receiving delivery jobs."}</p>
         <div className="mt-4">
           <Switch on={online} onChange={toggle} labels={["Go online", "Online"]} />
@@ -99,8 +101,8 @@ function RiderHome() {
             [String(earnings.data?.todayTrips ?? 0), "trips"],
             [naira(earnings.data?.cashToRemit ?? 0), "cash to remit"],
           ].map(([v, l]) => (
-            <div key={l} className="rounded-2xl bg-white/10 p-3">
-              <p className="font-display text-xl font-semibold">{v}</p>
+            <div key={l} className={`relative rounded-2xl p-3 backdrop-blur ${online ? "bg-white/10" : "bg-white"}`}>
+              <p className="text-xl font-bold tracking-tight">{v}</p>
               <p className="text-xs opacity-70">{l}</p>
             </div>
           ))}
@@ -115,7 +117,7 @@ function RiderHome() {
 
       {online && (
         <section>
-          <h2 className="mb-3 font-display text-2xl font-semibold text-forest">Available jobs</h2>
+          <h2 className="mb-3 text-2xl font-bold tracking-tight text-ink">Available jobs</h2>
           <div className="space-y-3">
             <AnimatePresence initial={false}>
               {(jobs.data ?? []).map((o) => (
@@ -133,7 +135,7 @@ function RiderHome() {
                       <p className="font-semibold">{o.vendorName}</p>
                       <p className="text-sm text-stone-600">{o.vendorAddress}</p>
                     </div>
-                    <p className="rounded-full bg-marigold-100 px-3 py-1 font-display text-xl font-semibold text-amber-900">
+                    <p className="rounded-full bg-ink px-3.5 py-1.5 text-lg font-bold text-white">
                       +{naira(o.deliveryFee * RIDER_SHARE)}
                     </p>
                   </div>
@@ -151,7 +153,7 @@ function RiderHome() {
               ))}
             </AnimatePresence>
             {!jobs.data?.length && (
-              <div className="rounded-3xl border-2 border-dashed border-forest/15 p-10 text-center text-stone-500">
+              <div className="rounded-3xl border-2 border-dashed border-black/10 p-10 text-center text-stone-500">
                 <motion.p animate={{ x: [-8, 8, -8] }} transition={{ repeat: Infinity, duration: 2 }} className="text-4xl">
                   🛵
                 </motion.p>
@@ -170,7 +172,7 @@ function ActiveDelivery({ o, onStep }: { o: OrderDTO; onStep: (o: OrderDTO, s: "
   const picked = o.status === "picked_up";
   return (
     <motion.section layout initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95 }} className="card overflow-hidden">
-      <div className="bg-marigold px-5 py-3 font-semibold text-forest-900">
+      <div className="bg-ink px-5 py-3 font-semibold text-white">
         {picked ? "Deliver to customer" : "Go to the kitchen"} · {o.code}
       </div>
       <div className="space-y-3 p-5">
@@ -183,7 +185,7 @@ function ActiveDelivery({ o, onStep }: { o: OrderDTO; onStep: (o: OrderDTO, s: "
           <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Drop-off</p>
           <p className="font-semibold">{o.customerName ?? "Customer"}</p>
           <p className="text-sm text-stone-600">{o.deliveryAddress}</p>
-          <a href={`tel:${o.customerPhone}`} className="mt-1 inline-block text-sm font-semibold text-forest underline">
+          <a href={`tel:${o.customerPhone}`} className="mt-2 inline-flex items-center gap-1 rounded-full bg-sand px-3 py-1.5 text-sm font-semibold text-ink">
             📞 {o.customerPhone}
           </a>
         </div>

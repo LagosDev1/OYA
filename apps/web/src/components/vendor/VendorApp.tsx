@@ -7,6 +7,7 @@ import { useApi } from "@/lib/hooks";
 import { useSocketEvent } from "@/lib/socket";
 import { Shell, Switch, chime } from "../Shell";
 import { Modal } from "../Modal";
+import { DishImage, BACKDROP } from "@/components/DishImage";
 import { Food3D } from "../Food3D";
 import { toast } from "../Toast";
 
@@ -54,12 +55,12 @@ function Dashboard() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-stone-500">Welcome back</p>
-          <h1 className="font-display text-4xl font-semibold text-forest">{me.data?.vendor.name ?? "…"}</h1>
+          <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl">{me.data?.vendor.name ?? "…"}</h1>
         </div>
-        <div className="flex rounded-full bg-white p-1 ring-1 ring-black/5">
+        <div className="flex rounded-full bg-white p-1 shadow-sm">
           {(["orders", "menu", "earnings"] as const).map((t) => (
-            <button key={t} onClick={() => setTab(t)} className={`relative rounded-full px-5 py-2 text-sm font-semibold capitalize ${tab === t ? "text-cream" : "text-forest"}`}>
-              {tab === t && <motion.span layoutId="vtab" className="absolute inset-0 rounded-full bg-forest" />}
+            <button key={t} onClick={() => setTab(t)} className={`relative rounded-full px-5 py-2 text-sm font-semibold capitalize ${tab === t ? "text-white" : "text-stone-500 hover:text-ink"}`}>
+              {tab === t && <motion.span layoutId="vtab" className="absolute inset-0 rounded-full bg-ink" />}
               <span className="relative">{t}</span>
             </button>
           ))}
@@ -75,9 +76,9 @@ function Dashboard() {
 }
 
 const COLUMNS = [
-  { key: "new", title: "New orders", statuses: ["placed"], tone: "bg-marigold" },
-  { key: "kitchen", title: "In the kitchen", statuses: ["accepted", "preparing"], tone: "bg-forest" },
-  { key: "out", title: "Waiting / with rider", statuses: ["ready_for_pickup", "rider_assigned", "picked_up"], tone: "bg-stone-500" },
+  { key: "new", title: "New orders", statuses: ["placed"], tone: "bg-[#FF9F0A]" },
+  { key: "kitchen", title: "In the kitchen", statuses: ["accepted", "preparing"], tone: "bg-[#0A84FF]" },
+  { key: "out", title: "Waiting / with rider", statuses: ["ready_for_pickup", "rider_assigned", "picked_up"], tone: "bg-[#34C759]" },
 ] as const;
 
 function OrdersBoard() {
@@ -110,10 +111,10 @@ function OrdersBoard() {
       {COLUMNS.map((c) => {
         const list = (data ?? []).filter((o) => (c.statuses as readonly string[]).includes(o.status));
         return (
-          <section key={c.key} className="rounded-3xl bg-white/60 p-4 ring-1 ring-black/5">
-            <h2 className="mb-3 flex items-center gap-2 font-semibold text-forest">
+          <section key={c.key} className="rounded-[2rem] bg-sand/60 p-4">
+            <h2 className="mb-3 flex items-center gap-2 px-1 text-lg font-bold tracking-tight text-ink">
               <span className={`size-2.5 rounded-full ${c.tone}`} /> {c.title}
-              <span className="ml-auto rounded-full bg-white px-2 text-sm">{list.length}</span>
+              <span className="ml-auto grid min-w-7 place-items-center rounded-full bg-white px-2 py-0.5 text-sm font-semibold shadow-sm">{list.length}</span>
             </h2>
             <div className="space-y-3">
               <AnimatePresence initial={false}>
@@ -126,7 +127,7 @@ function OrdersBoard() {
                       initial={{ opacity: 0, scale: 0.9, y: -20 }}
                       animate={{ opacity: 1, scale: 1, y: 0 }}
                       exit={{ opacity: 0, scale: 0.9 }}
-                      className={`card p-4 ${o.status === "placed" ? "ring-2 ring-marigold" : ""}`}
+                      className={`rounded-[1.5rem] bg-white p-5 shadow-[0_10px_30px_-20px_rgba(0,0,0,0.3)] ${o.status === "placed" ? "ring-2 ring-ink" : ""}`}
                     >
                       <div className="flex justify-between">
                         <p className="font-bold">{o.code}</p>
@@ -139,7 +140,7 @@ function OrdersBoard() {
                           </li>
                         ))}
                       </ul>
-                      {o.note && <p className="mt-2 rounded-lg bg-marigold-100 px-2 py-1 text-xs">📝 {o.note}</p>}
+                      {o.note && <p className="mt-2 rounded-xl bg-sand px-3 py-1.5 text-xs text-stone-600">📝 {o.note}</p>}
                       <p className="mt-2 text-xs text-stone-500">
                         {naira(o.subtotal)} · {o.paymentMethod === "cash" ? "Cash" : "Paid online"} · {STATUS_LABEL[o.status]}
                         {o.riderName ? ` · Rider: ${o.riderName}` : ""}
@@ -206,21 +207,21 @@ function MenuManager({ initial, reload }: { initial: MenuItemDTO[] | null; reloa
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {items.map((m) => (
-          <motion.div layout key={m.id} className={`card flex gap-4 p-4 ${!m.isAvailable ? "opacity-70" : ""}`}>
-            <button onClick={() => setEditing(m)} className="relative size-24 shrink-0 overflow-hidden rounded-2xl bg-sand">
-              <Food3D kind={m.model} color={m.color} className="absolute inset-0" spin={0.5} float={false} zoom={0.9} />
+          <motion.div layout key={m.id} className={`card flex gap-4 p-4 ${!m.isAvailable ? "opacity-60" : ""}`}>
+            <button onClick={() => setEditing(m)} className="group relative size-24 shrink-0 rounded-2xl bg-white">
+              <DishImage kind={m.model} color={m.color} className="absolute inset-1 transition-transform duration-500 group-hover:rotate-6 group-hover:scale-110" />
             </button>
             <div className="min-w-0 flex-1">
               <div className="flex items-start justify-between gap-2">
                 <p className="truncate font-semibold">{m.name}</p>
-                <button className="text-xs text-forest underline" onClick={() => setEditing(m)}>
+                <button className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-ink shadow-sm" onClick={() => setEditing(m)}>
                   Edit
                 </button>
               </div>
-              <p className="text-sm font-bold text-forest">{naira(m.price)}</p>
+              <p className="text-lg font-bold text-ink">{naira(m.price)}</p>
               <div className="mt-2 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1 rounded-full bg-sand p-1">
-                  <button className="grid size-7 place-items-center rounded-full bg-white font-bold" onClick={() => patch(m.id, { quantity: Math.max(0, m.quantity - 1) })}>
+                <div className="flex items-center gap-1 rounded-full bg-white p-1 shadow-sm">
+                  <button className="grid size-7 place-items-center rounded-full bg-sand font-bold" onClick={() => patch(m.id, { quantity: Math.max(0, m.quantity - 1) })}>
                     −
                   </button>
                   <input
@@ -230,13 +231,13 @@ function MenuManager({ initial, reload }: { initial: MenuItemDTO[] | null; reloa
                     onChange={(e) => setItems((l) => l.map((x) => (x.id === m.id ? { ...x, quantity: Number(e.target.value.replace(/\D/g, "")) || 0 } : x)))}
                     onBlur={(e) => patch(m.id, { quantity: Number(e.target.value) || 0 })}
                   />
-                  <button className="grid size-7 place-items-center rounded-full bg-white font-bold" onClick={() => patch(m.id, { quantity: m.quantity + 1 })}>
+                  <button className="grid size-7 place-items-center rounded-full bg-ink font-bold text-white" onClick={() => patch(m.id, { quantity: m.quantity + 1 })}>
                     +
                   </button>
                 </div>
                 <button
                   onClick={() => patch(m.id, { isAvailable: !m.isAvailable })}
-                  className={`chip ${m.isAvailable ? "bg-green-100 text-green-800" : "bg-stone-200 text-stone-600"}`}
+                  className={`chip ${m.isAvailable ? "bg-[#34C759]/15 text-green-700" : "bg-stone-200 text-stone-500"}`}
                 >
                   {m.isAvailable ? "Available" : m.quantity === 0 ? "Sold out" : "Hidden"}
                 </button>
@@ -309,11 +310,11 @@ function ItemEditor({
   return (
     <Modal open={!!item} onClose={onClose}>
       <div className="grid sm:grid-cols-2">
-        <div className="relative min-h-64 bg-gradient-to-b from-sand to-cream">
+        <div className="relative min-h-64 transition-colors duration-500" style={{ background: BACKDROP[(f.model as FoodModel) ?? "rice"] }}>
           {f.model && <Food3D kind={f.model as FoodModel} color={f.color ?? "#D9480F"} interactive className="absolute inset-0" />}
         </div>
         <div className="space-y-3 p-6">
-          <h2 className="font-display text-2xl font-semibold text-forest">{isNew ? "New menu item" : "Edit item"}</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-ink">{isNew ? "New menu item" : "Edit item"}</h2>
           <input className="input" placeholder="Name, e.g. Jollof + Chicken" value={f.name ?? ""} onChange={(e) => set("name", e.target.value)} />
           <textarea className="input" placeholder="Short description" value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} />
           <div className="grid grid-cols-3 gap-2">
@@ -334,7 +335,7 @@ function ItemEditor({
             <p className="text-xs text-stone-500">3D look</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {FOOD_MODELS.map((m) => (
-                <button key={m} onClick={() => set("model", m)} className={`chip capitalize ${f.model === m ? "bg-forest text-cream" : "bg-sand text-forest"}`}>
+                <button key={m} onClick={() => set("model", m)} className={`chip capitalize ${f.model === m ? "bg-ink text-white" : "bg-sand text-ink"}`}>
                   {m}
                 </button>
               ))}
@@ -387,7 +388,7 @@ function Earnings() {
       <Stat label="Last 7 days" value={naira(data.week)} sub={`${data.weekOrders} orders`} />
       <Stat label="Your payout (after 10% fee)" value={naira(data.week * (1 - data.commissionRate))} sub="Paid weekly to your bank" />
       <div className="card p-6 lg:col-span-3">
-        <h3 className="font-semibold text-forest">Sales this week</h3>
+        <h3 className="text-lg font-bold tracking-tight text-ink">Sales this week</h3>
         <div className="mt-6 flex h-52 items-end gap-3">
           {data.days.map((d, i) => (
             <div key={i} className="flex flex-1 flex-col items-center gap-2">
@@ -396,7 +397,7 @@ function Earnings() {
                 initial={{ height: 0 }}
                 animate={{ height: `${(d.total / max) * 100}%` }}
                 transition={{ delay: i * 0.06, type: "spring", stiffness: 120 }}
-                className="w-full rounded-t-xl bg-gradient-to-t from-forest to-forest-700"
+                className="w-full rounded-xl bg-ink"
                 style={{ minHeight: 4 }}
               />
               <span className="text-xs font-semibold text-stone-600">{d.day}</span>
@@ -411,7 +412,7 @@ function Earnings() {
 export const Stat = ({ label, value, sub }: { label: string; value: string; sub?: string }) => (
   <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
     <p className="text-sm text-stone-500">{label}</p>
-    <p className="mt-1 font-display text-4xl font-semibold text-forest">{value}</p>
+    <p className="mt-1 text-4xl font-bold tracking-tight text-ink">{value}</p>
     {sub && <p className="mt-1 text-sm text-stone-500">{sub}</p>}
   </motion.div>
 );

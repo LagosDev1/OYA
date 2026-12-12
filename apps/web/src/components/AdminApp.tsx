@@ -40,7 +40,11 @@ function Admin() {
   };
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-7xl space-y-6 px-5 py-6">
+      <div>
+        <p className="text-sm text-stone-500">Overview</p>
+        <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl">Today on Oya</h1>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Orders today" value={String(stats.data?.ordersToday ?? "–")} />
         <Stat label="Delivered revenue today" value={naira(stats.data?.revenueToday ?? 0)} />
@@ -50,7 +54,7 @@ function Admin() {
 
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/5 p-5">
-          <h2 className="font-display text-2xl font-semibold text-forest">Orders</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-ink">Orders</h2>
           <select className="input !w-auto !py-2" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="">All statuses</option>
             {ORDER_STATUSES.map((s) => (
@@ -62,7 +66,7 @@ function Admin() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-sand text-xs uppercase tracking-wider text-stone-500">
+            <thead className="bg-cream/60 text-xs uppercase tracking-wider text-stone-500">
               <tr>
                 {["Code", "Kitchen", "Customer", "Rider", "Total", "Status", ""].map((h) => (
                   <th key={h} className="px-5 py-3">
@@ -73,20 +77,20 @@ function Admin() {
             </thead>
             <tbody>
               {(orders.data ?? []).map((o) => (
-                <tr key={o.id} className="border-t border-black/5">
+                <tr key={o.id} className="border-t border-black/5 transition-colors hover:bg-cream/40">
                   <td className="px-5 py-3 font-semibold">{o.code}</td>
                   <td className="px-5 py-3">{o.vendorName}</td>
                   <td className="px-5 py-3">{o.customerPhone}</td>
                   <td className="px-5 py-3">{o.riderName ?? "—"}</td>
                   <td className="px-5 py-3">{naira(o.total)}</td>
                   <td className="px-5 py-3">
-                    <span className={`chip ${isActive(o.status) ? "bg-marigold-100 text-amber-900" : o.status === "cancelled" ? "bg-red-50 text-red-700" : "bg-forest-100 text-forest"}`}>
+                    <span className={`chip ${isActive(o.status) ? "bg-[#FF9F0A]/15 text-amber-700" : o.status === "cancelled" ? "bg-red-50 text-red-700" : "bg-[#34C759]/15 text-green-700"}`}>
                       {STATUS_LABEL[o.status]}
                     </span>
                   </td>
                   <td className="space-x-2 whitespace-nowrap px-5 py-3 text-right">
                     {o.status === "rider_assigned" && (
-                      <button className="text-xs font-semibold text-forest underline" onClick={() => act(`/admin/orders/${o.id}/unassign`)}>
+                      <button className="rounded-full bg-sand px-3 py-1 text-xs font-semibold text-ink" onClick={() => act(`/admin/orders/${o.id}/unassign`)}>
                         Reassign
                       </button>
                     )}
@@ -105,7 +109,7 @@ function Admin() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="card p-5">
-          <h2 className="font-display text-2xl font-semibold text-forest">Kitchens</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-ink">Kitchens</h2>
           <ul className="mt-3 divide-y divide-black/5">
             {(vendors.data ?? []).map((v) => (
               <li key={v.id} className="flex items-center justify-between py-3">
@@ -131,14 +135,14 @@ function Admin() {
           </ul>
         </section>
         <section className="card p-5">
-          <h2 className="font-display text-2xl font-semibold text-forest">Top kitchens</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-ink">Top kitchens</h2>
           <ul className="mt-3 space-y-3">
             {(stats.data?.topVendors ?? []).map((v, i) => (
               <li key={v.name} className="flex items-center gap-3">
-                <span className="grid size-8 place-items-center rounded-full bg-sand font-bold text-forest">{i + 1}</span>
+                <span className="grid size-8 place-items-center rounded-full bg-ink font-bold text-white">{i + 1}</span>
                 <span className="flex-1 font-medium">{v.name}</span>
                 <span className="text-sm text-stone-500">{v.n} orders</span>
-                <span className="font-semibold text-forest">{naira(v.revenue)}</span>
+                <span className="font-bold text-ink">{naira(v.revenue)}</span>
               </li>
             ))}
           </ul>
