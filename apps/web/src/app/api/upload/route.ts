@@ -8,6 +8,7 @@ import { put } from "@vercel/blob";
  * in Vercel Blob (served from a CDN; on Vercel it signs in via BLOB_STORE_ID). Without a Blob store (local dev) the file is
  * saved into /public/uploads instead.
  */
+// Store: public Vercel Blob store "oya-blob", connected to this project.
 export const runtime = "nodejs";
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
