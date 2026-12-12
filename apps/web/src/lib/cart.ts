@@ -8,12 +8,14 @@ export interface CartLine {
   quantity: number;
 }
 
+export type CartVendor = Pick<VendorDTO, "id" | "slug" | "name" | "deliveryFee">;
+
 interface CartState {
   vendor: Pick<VendorDTO, "id" | "slug" | "name" | "deliveryFee"> | null;
   lines: CartLine[];
   open: boolean;
   setOpen: (o: boolean) => void;
-  add: (vendor: VendorDTO, item: MenuItemDTO, qty?: number) => "ok" | "other-vendor";
+  add: (vendor: CartVendor, item: MenuItemDTO, qty?: number) => "ok" | "other-vendor";
   setQty: (itemId: string, qty: number) => void;
   syncStock: (item: MenuItemDTO) => void;
   clear: () => void;

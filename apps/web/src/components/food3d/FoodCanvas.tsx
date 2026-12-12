@@ -1,13 +1,13 @@
 "use client";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { Float, OrbitControls } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import type { FoodModel as Kind } from "@oya/shared";
-import { FoodModel } from "./FoodModel";
+import { FoodScene, framing } from "./scene";
 
 /**
- * A 3D food scene that only mounts while on screen (saves GPU, battery and
- * WebGL contexts on low-end Android phones) and pauses when scrolled away.
+ * A live 3D food scene that only mounts while on screen (saves GPU, battery and
+ * WebGL contexts on low-end Android phones).
  */
 export default function FoodCanvas({
   kind,
@@ -17,6 +17,7 @@ export default function FoodCanvas({
   spin = 0.35,
   zoom = 1,
   className = "",
+  onReady,
 }: {
   kind: Kind;
   color: string;
@@ -25,6 +26,7 @@ export default function FoodCanvas({
   spin?: number;
   zoom?: number;
   className?: string;
+  onReady?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -36,34 +38,21 @@ export default function FoodCanvas({
     return () => io.disconnect();
   }, []);
 
-  const camY = kind === "drink" ? 2.2 : 2.6;
+  const f = framing(kind, zoom);
   return (
     <div ref={ref} className={className}>
       {visible && (
         <Canvas
           dpr={[1, 1.75]}
-          camera={{ position: [0, camY, 3.6 / zoom], fov: 38 }}
+          camera={{ position: f.position, fov: f.fov }}
           gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
-          onCreated={({ camera }) => camera.lookAt(0, kind === "drink" ? 0.7 : 0.25, 0)}
+          onCreated={({ camera }) => {
+            camera.lookAt(...f.target);
+            requestAnimationFrame(() => onReady?.());
+          }}
         >
-          <ambientLight intensity={0.55} />
-          <hemisphereLight args={["#FFF7E6", "#1F4D3A", 0.6]} />
-          <directionalLight position={[3, 5, 2]} intensity={1.6} />
-          <directionalLight position={[-3, 2, -2]} intensity={0.4} color="#F59E0B" />
           <Suspense fallback={null}>
-            <group rotation={[0, 0, 0]} position={[0, kind === "drink" ? -0.3 : 0, 0]}>
-              {float ? (
-                <Float speed={2} rotationIntensity={0.25} floatIntensity={0.5}>
-                  <FoodModel kind={kind} color={color} spin={interactive ? 0 : spin} />
-                </Float>
-              ) : (
-                <FoodModel kind={kind} color={color} spin={interactive ? 0 : spin} />
-              )}
-            </group>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-              <circleGeometry args={[1.5, 48]} />
-              <meshBasicMaterial color="#000" transparent opacity={0.08} />
-            </mesh>
+            <FoodScene kind={kind} color={color} spin={interactive ? 0 : spin} float={float} />
           </Suspense>
           {interactive && (
             <OrbitControls

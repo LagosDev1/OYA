@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { naira, type OrderDTO, type PaymentMethod } from "@oya/shared";
 import { api } from "@/lib/api";
@@ -21,6 +21,7 @@ export function Checkout() {
   const [note, setNote] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [busy, setBusy] = useState(false);
+  useEffect(() => setAddress((a) => a || localStorage.getItem("oya.address") || ""), []);
 
   if (!mounted) return null;
   if (!lines.length || !vendor)
@@ -37,6 +38,7 @@ export function Checkout() {
 
   const place = async () => {
     setBusy(true);
+    localStorage.setItem("oya.address", address.trim());
     try {
       const order = await api<OrderDTO>("/orders", {
         role: "customer",

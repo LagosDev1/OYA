@@ -52,10 +52,12 @@ export async function cached<T>(key: string, ttlSec: number, load: () => Promise
   return value;
 }
 
-export const invalidate = (...keys: string[]) => store.del(...keys).catch(() => {});
+// Any menu or kitchen change can affect the cross-kitchen dish list, so drop it too.
+export const invalidate = (...k: string[]) => store.del(...k, "dishes:list").catch(() => {});
 
 export const keys = {
   vendors: "vendors:list",
+  dishes: "dishes:list",
   vendor: (slugOrId: string) => `vendor:${slugOrId}`,
   menu: (vendorId: string) => `menu:${vendorId}`,
 };

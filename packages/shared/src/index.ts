@@ -163,6 +163,11 @@ export interface MenuItemDTO {
   photoUrl: string | null;
 }
 
+/** A dish plus the kitchen it comes from, for cross-kitchen browsing. */
+export interface DishDTO extends MenuItemDTO {
+  vendor: Pick<VendorDTO, "id" | "slug" | "name" | "rating" | "ratingCount" | "isOpen" | "deliveryFee" | "prepMinutes" | "area">;
+}
+
 export interface OrderItemDTO {
   menuItemId: string;
   name: string;
