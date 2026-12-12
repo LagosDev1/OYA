@@ -1,0 +1,30 @@
+# Render Blueprint for the Oya API (the website itself is on Vercel).
+# Render dashboard → New → Blueprint → pick this repo.
+services:
+  - type: web
+    name: oya-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci --include=dev --workspace @oya/api --include-workspace-root
+    startCommand: npm run start --workspace @oya/api
+    healthCheckPath: /health
+    autoDeploy: true
+    buildFilter:
+      paths: [apps/api/**, packages/shared/**, package-lock.json, render.yaml]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL # Neon connection string (sslmode=require)
+        sync: false
+      - key: CORS_ORIGIN # your Vercel address(es), comma-separated; * allowed
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEMO_MODE # demo logins with code 123456; set false once SMS is wired up
+        value: "true"
+      - key: VENDOR_ACCEPT_TIMEOUT_MIN
+        value: "5"

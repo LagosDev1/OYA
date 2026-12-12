@@ -6,7 +6,7 @@ import { startJobs } from "./jobs.js";
 import { env } from "./env.js";
 
 const { db, close } = await getDb();
-if (!env.isProd) await seedIfEmpty(db);
+if (env.demoMode) await seedIfEmpty(db);
 
 const app = await buildApp(db);
 await app.ready();

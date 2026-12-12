@@ -10,27 +10,27 @@ const { users, otpCodes, vendors, riders } = schema;
 const normalize = (p: string) => (p.startsWith("0") ? "+234" + p.slice(1) : p);
 const hash = (phone: string, code: string) => createHash("sha256").update(`${env.jwtSecret}:${phone}:${code}`).digest("hex");
 
-/** Demo accounts accept 123456 so anyone can try every dashboard. Disabled in production. */
+/** In demo mode every login accepts 123456 so anyone can try every dashboard (DEMO_MODE). */
 const DEMO_CODE = "123456";
 
 export async function authRoutes(app: FastifyInstance, { db }: { db: DB }) {
   app.post(
     "/auth/request-otp",
-    { config: { rateLimit: { max: env.isProd ? 5 : 200, timeWindow: "10 minutes" } } },
+    { config: { rateLimit: { max: env.isProd ? 20 : 200, timeWindow: "10 minutes" } } },
     async (req) => {
       const { phone: raw } = requestOtpSchema.parse(req.body);
       const phone = normalize(raw);
-      const code = env.isProd ? String(randomInt(100000, 1000000)) : DEMO_CODE;
+      const code = env.demoMode ? DEMO_CODE : String(randomInt(100000, 1000000));
       await db.insert(otpCodes).values({
         phone,
         codeHash: hash(phone, code),
         expiresAt: new Date(Date.now() + 10 * 60_000),
       });
-      if (env.isProd) {
+      if (!env.demoMode) {
         // TODO: send through your SMS provider (Termii / Africa's Talking).
         req.log.info({ phone }, "OTP issued");
       }
-      return { ok: true, ...(env.isProd ? {} : { devCode: code }) };
+      return { ok: true, ...(env.demoMode ? { devCode: code } : {}) };
     },
   );
 
